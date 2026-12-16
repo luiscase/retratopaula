@@ -2,13 +2,14 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+
   <meta charset="UTF-8">
 
   <meta name="viewport"
         content="width=device-width, initial-scale=1.0,
         maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 
-  <title>Experiencia de Realidad Aumentada</title>
+  <title>Experiencia WebAR</title>
 
   <!-- A-Frame -->
   <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
@@ -17,6 +18,7 @@
   <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
 
   <style>
+
     * {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
@@ -28,17 +30,41 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #000;
+      background: transparent !important;
       font-family: Arial, sans-serif;
     }
 
-    a-scene {
-      position: absolute;
-      width: 100%;
-      height: 100%;
+    /* Transmisión de la cámara de MindAR */
+    body > video {
+      z-index: 0 !important;
+      pointer-events: none;
     }
 
-    /* Pantalla de bienvenida */
+    /* Escena AR transparente sobre la cámara */
+    a-scene {
+      position: absolute !important;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: transparent !important;
+      z-index: 1;
+    }
+
+    .a-canvas {
+      background: transparent !important;
+    }
+
+    /* Eliminar botones VR y AR de A-Frame */
+    .a-enter-vr,
+    .a-enter-ar,
+    .a-enter-vr-button,
+    .a-enter-ar-button {
+      display: none !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+
+    /* Pantalla inicial */
     #welcome {
       position: fixed;
       inset: 0;
@@ -133,14 +159,17 @@
       font-size: 14px;
       margin-top: 15px;
     }
+
   </style>
+
 </head>
 
 <body>
 
   <!-- Pantalla inicial -->
   <div id="welcome">
-    <h1>Bienvenido a la experiencia de Realidad Aumentada</h1>
+
+    <h1>Bienvenido a esta experiencia</h1>
 
     <p>
       Activa tu cámara y apunta hacia el retrato
@@ -152,9 +181,10 @@
     </button>
 
     <div id="errorMessage" role="alert"></div>
+
   </div>
 
-  <!-- Instrucciones de escaneo -->
+  <!-- Instrucciones -->
   <div id="instructions" role="status">
     Apunta tu cámara hacia el retrato
   </div>
@@ -164,7 +194,7 @@
           aria-label="Activar sonido"
           aria-pressed="false">
 
-    <!-- Icono silenciado -->
+    <!-- Icono MUTE -->
     <svg id="muteIcon"
          xmlns="http://www.w3.org/2000/svg"
          viewBox="0 0 24 24"
@@ -180,7 +210,7 @@
 
     </svg>
 
-    <!-- Icono con sonido -->
+    <!-- Icono AUDIO ACTIVADO -->
     <svg id="soundIcon"
          xmlns="http://www.w3.org/2000/svg"
          viewBox="0 0 24 24"
@@ -199,7 +229,7 @@
 
   </button>
 
-  <!-- Escena de realidad aumentada -->
+  <!-- ESCENA DE REALIDAD AUMENTADA -->
   <a-scene
     id="arScene"
     mindar-image="
@@ -212,13 +242,17 @@
       filterBeta: 0.01;
     "
     color-space="sRGB"
-    renderer="colorManagement: true; alpha: true; antialias: true"
+    renderer="
+      alpha: true;
+      colorManagement: true;
+      antialias: true;
+    "
     vr-mode-ui="enabled: false"
     device-orientation-permission-ui="enabled: false"
     loading-screen="enabled: false"
     embedded>
 
-    <!-- Recursos multimedia -->
+    <!-- Recursos -->
     <a-assets timeout="15000">
 
       <video
@@ -245,14 +279,14 @@
       id="imageTarget"
       mindar-image-target="targetIndex: 0">
 
-      <!-- Video superpuesto sobre la fotografía -->
+      <!-- Video vertical: 728 x 1024 px -->
       <a-video
         id="videoPlane"
         src="#arVideo"
         position="0 0 0.001"
         rotation="0 0 0"
         width="1"
-        height="0.5625"
+        height="1.4065934"
         material="shader: flat; side: double">
       </a-video>
 
@@ -264,6 +298,7 @@
 
     const scene = document.querySelector("#arScene");
     const video = document.querySelector("#arVideo");
+    const videoPlane = document.querySelector("#videoPlane");
     const target = document.querySelector("#imageTarget");
 
     const welcome = document.querySelector("#welcome");
@@ -279,7 +314,7 @@
     let experienceStarted = false;
     let starting = false;
 
-    // Compatibilidad con reproducción móvil.
+    // Configuración de video para Android y iOS.
     video.muted = true;
     video.defaultMuted = true;
     video.playsInline = true;
@@ -287,7 +322,57 @@
     video.setAttribute("playsinline", "");
     video.setAttribute("webkit-playsinline", "");
 
-    // Actualizar icono de audio.
+    // FORZAR TRANSPARENCIA DEL RENDERIZADOR.
+    function configureRenderer() {
+
+      if (scene.renderer) {
+
+        scene.renderer.setClearColor(0x000000, 0);
+        scene.renderer.setClearAlpha(0);
+
+      }
+
+      if (scene.object3D) {
+        scene.object3D.background = null;
+      }
+
+      if (scene.canvas) {
+        scene.canvas.style.background = "transparent";
+      }
+
+    }
+
+    scene.addEventListener("renderstart", configureRenderer);
+
+    // Ajustar automáticamente la proporción real del video.
+    function adjustVideoAspectRatio() {
+
+      if (video.videoWidth > 0 && video.videoHeight > 0) {
+
+        const aspectRatio =
+          video.videoHeight / video.videoWidth;
+
+        videoPlane.setAttribute("width", 1);
+
+        videoPlane.setAttribute(
+          "height",
+          aspectRatio
+        );
+
+      }
+
+    }
+
+    video.addEventListener(
+      "loadedmetadata",
+      adjustVideoAspectRatio
+    );
+
+    if (video.readyState >= 1) {
+      adjustVideoAspectRatio();
+    }
+
+    // Actualizar icono del botón de audio.
     function updateAudioIcon() {
 
       muteIcon.style.display =
@@ -308,7 +393,7 @@
 
     }
 
-    // Reproducir video únicamente cuando corresponda.
+    // Reproducción del video.
     async function playVideo() {
 
       if (!targetVisible || document.hidden) return;
@@ -317,8 +402,6 @@
 
         await video.play();
 
-        // Evitar reproducción si se perdió el target
-        // mientras se resolvía la promesa.
         if (!targetVisible || document.hidden) {
           video.pause();
         }
@@ -327,7 +410,8 @@
 
         if (!targetVisible || document.hidden) return;
 
-        // Intentar nuevamente en silencio.
+        // Si el navegador bloquea el sonido,
+        // intentar nuevamente en silencio.
         video.muted = true;
         updateAudioIcon();
 
@@ -341,7 +425,7 @@
 
         } catch (secondError) {
 
-          console.warn("Reproducción bloqueada:", secondError);
+          console.warn(secondError);
 
           instructions.textContent =
             "Toca el botón de audio para reproducir";
@@ -360,20 +444,24 @@
       return new Promise((resolve) => {
 
         if (scene.hasLoaded) {
+
           resolve();
+
         } else {
+
           scene.addEventListener(
             "loaded",
             resolve,
             { once: true }
           );
+
         }
 
       });
 
     }
 
-    // Iniciar experiencia mediante interacción del usuario.
+    // INICIAR EXPERIENCIA.
     startButton.addEventListener("click", async () => {
 
       if (starting || experienceStarted) return;
@@ -386,38 +474,45 @@
       try {
 
         if (!window.isSecureContext) {
+
           throw new Error(
-            "La experiencia necesita una conexión HTTPS."
+            "La experiencia requiere una conexión HTTPS."
           );
+
         }
 
         if (!navigator.mediaDevices?.getUserMedia) {
+
           throw new Error(
-            "Este navegador no permite acceder a la cámara."
+            "El navegador no permite acceder a la cámara."
           );
+
         }
 
-        // Solicitar reproducción dentro del gesto del usuario.
-        // Esto ayuda a desbloquear el video en dispositivos iOS.
+        // Desbloquear reproducción mediante gesto táctil.
         video.muted = true;
 
         video.play()
           .then(() => {
+
             if (!targetVisible || document.hidden) {
               video.pause();
             }
+
           })
-          .catch((error) => {
-            console.warn("Activación inicial del video:", error);
-          });
+          .catch(console.warn);
 
         await waitForScene();
+
+        configureRenderer();
 
         const arSystem =
           scene.systems["mindar-image-system"];
 
         if (!arSystem) {
+
           throw new Error("No se pudo cargar MindAR.");
+
         }
 
         await arSystem.start();
@@ -430,24 +525,49 @@
 
     });
 
-    // Cámara y sistema AR preparados.
+    // CÁMARA LISTA.
     scene.addEventListener("arReady", () => {
 
       experienceStarted = true;
       starting = false;
 
+      // Asegurar transparencia del canvas.
+      configureRenderer();
+
+      // Identificar el video de la cámara de MindAR.
+      const cameraVideos =
+        document.querySelectorAll("body > video");
+
+      cameraVideos.forEach((cameraVideo) => {
+
+        cameraVideo.style.setProperty(
+          "z-index", "0", "important"
+        );
+
+        cameraVideo.style.pointerEvents = "none";
+
+        cameraVideo.setAttribute("playsinline", "");
+        cameraVideo.setAttribute("webkit-playsinline", "");
+
+      });
+
+      // Ocultar pantalla inicial.
       welcome.style.display = "none";
-      instructions.style.display = "block";
+
+      instructions.style.display =
+        targetVisible ? "none" : "block";
 
       updateAudioIcon();
 
     });
 
-    // Gestión de errores de MindAR.
+    // Error de cámara o reconocimiento.
     scene.addEventListener("arError", () => {
 
       handleARError(
-        new Error("No se pudo iniciar la cámara o cargar el reconocimiento.")
+        new Error(
+          "No se pudo iniciar la cámara o el reconocimiento."
+        )
       );
 
     });
@@ -468,14 +588,13 @@
       startButton.textContent = "Intentar nuevamente";
 
       errorMessage.textContent =
-        error.message +
-        " Verifica los permisos de cámara y vuelve a intentarlo.";
+        error.message + " Verifica los permisos de cámara.";
 
       console.error(error);
 
     }
 
-    // Fotografía reconocida.
+    // FOTOGRAFÍA RECONOCIDA.
     target.addEventListener("targetFound", () => {
 
       targetVisible = true;
@@ -487,7 +606,7 @@
 
     });
 
-    // Fotografía fuera del encuadre.
+    // FOTOGRAFÍA FUERA DEL ENCUADRE.
     target.addEventListener("targetLost", () => {
 
       targetVisible = false;
@@ -503,7 +622,7 @@
 
     });
 
-    // Activar o desactivar audio.
+    // ACTIVAR O DESACTIVAR SONIDO.
     audioButton.addEventListener("click", () => {
 
       video.muted = !video.muted;
@@ -512,23 +631,27 @@
 
       if (targetVisible && !document.hidden) {
 
-        // Ejecutar play directamente desde el gesto táctil.
         video.play()
           .then(() => {
 
             if (!targetVisible || document.hidden) {
+
               video.pause();
+
             } else {
+
               instructions.style.display = "none";
+
             }
 
           })
           .catch((error) => {
 
-            console.warn("Error al activar audio:", error);
+            console.warn(error);
 
             video.muted = true;
             updateAudioIcon();
+
             playVideo();
 
           });
@@ -537,9 +660,12 @@
 
     });
 
-    video.addEventListener("volumechange", updateAudioIcon);
+    video.addEventListener(
+      "volumechange",
+      updateAudioIcon
+    );
 
-    // Pausar al cambiar de pestaña o minimizar el navegador.
+    // Pausar al minimizar el navegador.
     document.addEventListener("visibilitychange", () => {
 
       if (document.hidden) {
@@ -554,7 +680,6 @@
 
     });
 
-    // Pausar al abandonar la página.
     window.addEventListener("pagehide", () => {
 
       video.pause();
